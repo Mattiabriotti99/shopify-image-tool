@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopify Image Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f7f6f3;
+      --surface: #ffffff;
+      --border: #e2e0d9;
+      --border-light: #ede9e3;
+      --text: #1a1916;
+      --text-secondary: #706d65;
+      --accent: #2d6a4f;
+      --accent-light: #e8f5ee;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2.5rem 1rem 4rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-light);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 4vw, 2rem);
+      font-weight: 600;
+      letter-spacing: -.02em;
+      color: var(--text);
+    }
+
+    h1 span { color: var(--accent); }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 860px;
+      padding: 2rem;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 3rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background .2s, border-color .2s;
+      background: var(--bg);
+    }
+
+    .drop-zone:hover, .drop-zone.over {
+      background: var(--accent-light);
+      border-color: var(--accent);
+    }
+
+    .drop-zone input { display: none; }
+
+    .upload-icon {
+      width: 48px; height: 48px;
+      margin: 0 auto 14px;
+      background: var(--border-light);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s;
+    }
+
+    .drop-zone:hover .upload-icon { background: #c7e6d5; }
+
+    .upload-icon svg { width: 22px; height: 22px; stroke: var(--accent); }
+
+    .drop-label {
+      font-size: 15px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .drop-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .drop-sub kbd {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      background: var(--border-light);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    /* Editor layout */
+    #editor-state { display: none; }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 600px) {
+      .editor-grid { grid-template-columns: 1fr; }
+    }
+
+    .preview-panel {}
+
+    .panel-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    canvas {
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      display: block;
+      width: 100%;
+      background: white;
+    }
+
+    /* Controls */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .control-group {}
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    /* Size pills */
+    .pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      background: var(--bg);
+      color: var(--text-secondary);
+      transition: all .15s;
+      user-select: none;
+    }
+
+    .pill:hover { border-color: var(--accent); color: var(--accent); }
+
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Range slider */
+    .range-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .range-val {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--accent-light);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      border-radius: 4px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.2);
+    }
+
+    /* Background options */
+    .bg-options {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .bg-option {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      transition: all .15s;
+      user-select: none;
+    }
+
+    .bg-option:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-light);
+      color: var(--accent);
+    }
+
+    .bg-option input { display: none; }
+
+    .swatch {
+      width: 14px; height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(0,0,0,.1);
+    }
+
+    input[type="color"] {
+      width: 30px; height: 30px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      background: none;
+    }
+
+    /* Buttons */
+    .btn-download {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .btn-download:hover { opacity: .9; }
+    .btn-download:active { transform: scale(.98); }
+
+    .btn-download svg { width: 16px; height: 16px; stroke: #fff; }
+
+    .btn-reset {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0;
+    }
+
+    .btn-reset:hover { color: var(--text); }
+
+    .btn-reset svg { width: 14px; height: 14px; stroke: currentColor; }
+
+    /* Divider */
+    hr { border: none; border-top: 1px solid var(--border-light); }
+
+    footer {
+      margin-top: 2rem;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo-badge">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+      Shopify
+    </div>
+    <h1>Prepara le foto <span>varianti</span></h1>
+    <p class="subtitle">Centra il prodotto su sfondo bianco · Scarica pronto per Shopify</p>
+  </header>
+
+  <div class="card">
+
+    <!-- EMPTY STATE -->
+    <div id="empty-state">
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept="image/*">
+        <div class="upload-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="drop-label">Carica la foto del prodotto</p>
+        <p class="drop-sub">Trascina qui o clicca per scegliere &nbsp;·&nbsp; <kbd>JPG PNG WEBP</kbd></p>
+      </div>
+    </div>
+
+    <!-- EDITOR STATE -->
+    <div id="editor-state">
+      <div class="editor-grid">
+
+        <div class="preview-panel">
+          <p class="panel-label">Anteprima</p>
+          <canvas id="preview" width="1000" height="1000"></canvas>
+        </div>
+
+        <div class="controls-panel">
+
+          <div class="control-group">
+            <p class="control-label">Dimensione canvas</p>
+            <div class="pills">
+              <span class="pill active" data-size="1000">1000×1000</span>
+              <span class="pill" data-size="800">800×800</span>
+              <span class="pill" data-size="2000">2000×2000</span>
+              <span class="pill" data-size="100">100×100</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="range-row">
+              <p class="control-label" style="margin:0">Margine interno</p>
+              <span class="range-val" id="pad-val">10%</span>
+            </div>
+            <input type="range" id="padding-range" min="0" max="40" value="10" step="1">
+          </div>
+
+          <div class="control-group">
+            <p class="control-label">Sfondo</p>
+            <div class="bg-options">
+              <label class="bg-option">
+                <input type="radio" name="bg" value="white" checked>
+                <span class="swatch" style="background:#fff"></span> Bianco
+              </label>
+              <label class="bg-option">
+                <input type="radio" name="bg" value="transparent">
+                <span class="swatch" style="background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 8px 8px"></span> Trasparente
+              </label>
+              <label class="bg-option">
+                <input type="radio" name="bg" value="custom">
+                <span class="swatch" id="custom-swatch" style="background:#f5f5f5"></span> Custom
+              </label>
+              <input type="color" id="custom-color" value="#f5f5f5" title="Scegli colore">
+            </div>
+          </div>
+
+          <hr>
+
+          <button class="btn-download" id="download-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Scarica immagine
+          </button>
+
+          <button class="btn-reset" id="reset-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"/>
+              <path d="M3.51 15a9 9 0 1 0 .49-4"/>
+            </svg>
+            Carica un'altra foto
+          </button>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>Strumento gratuito · nessun dato viene caricato online · tutto avviene nel tuo browser</footer>
+
+  <script>
+    let img = null;
+    let canvasSize = 1000;
+    let bgMode = 'white';
+    let customColor = '#f5f5f5';
+    let padding = 10;
+
+    const canvas = document.getElementById('preview');
+    const ctx = canvas.getContext('2d');
+
+    function draw() {
+      if (!img) return;
+      canvas.width = canvasSize;
+      canvas.height = canvasSize;
+      ctx.clearRect(0, 0, canvasSize, canvasSize);
+      if (bgMode === 'white') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+      } else if (bgMode === 'custom') {
+        ctx.fillStyle = customColor;
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
+      }
+      const pad = Math.round(canvasSize * padding / 100);
+      const available = canvasSize - pad * 2;
+      const ratio = Math.min(available / img.width, available / img.height);
+      const w = Math.round(img.width * ratio);
+      const h = Math.round(img.height * ratio);
+      const x = Math.round((canvasSize - w) / 2);
+      const y = Math.round((canvasSize - h) / 2);
+      ctx.drawImage(img, x, y, w, h);
+    }
+
+    function loadImage(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const i = new Image();
+        i.onload = () => {
+          img = i;
+          document.getElementById('empty-state').style.display = 'none';
+          document.getElementById('editor-state').style.display = 'block';
+          draw();
+        };
+        i.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Drop zone
+    const dz = document.getElementById('drop-zone');
+    dz.addEventListener('click', () => document.getElementById('file-input').click());
+    document.getElementById('file-input').addEventListener('change', e => {
+      if (e.target.files[0]) loadImage(e.target.files[0]);
+    });
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('over');
+      if (e.dataTransfer.files[0]) loadImage(e.dataTransfer.files[0]);
+    });
+
+    // Canvas size pills
+    document.querySelectorAll('.pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        canvasSize = parseInt(p.dataset.size);
+        draw();
+      });
+    });
+
+    // Padding slider
+    document.getElementById('padding-range').addEventListener('input', e => {
+      padding = parseInt(e.target.value);
+      document.getElementById('pad-val').textContent = padding + '%';
+      draw();
+    });
+
+    // Background
+    document.querySelectorAll('input[name="bg"]').forEach(r => {
+      r.addEventListener('change', e => { bgMode = e.target.value; draw(); });
+    });
+
+    document.getElementById('custom-color').addEventListener('input', e => {
+      customColor = e.target.value;
+      document.getElementById('custom-swatch').style.background = customColor;
+      if (bgMode === 'custom') draw();
+    });
+
+    // Download
+    document.getElementById('download-btn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      const mimeType = bgMode === 'transparent' ? 'image/png' : 'image/jpeg';
+      const ext = bgMode === 'transparent' ? 'png' : 'jpg';
+      link.download = 'shopify-' + canvasSize + 'x' + canvasSize + '.' + ext;
+      link.href = canvas.toDataURL(mimeType, 0.95);
+      link.click();
+    });
+
+    // Reset
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      img = null;
+      document.getElementById('editor-state').style.display = 'none';
+      document.getElementById('empty-state').style.display = 'block';
+      document.getElementById('file-input').value = '';
+    });
+  </script>
+
+</body>
+</html>
